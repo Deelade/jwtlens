@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        go-version: ["1.23", "1.24"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go-version }}
+      - name: Vet
+        run: go vet ./...
+      - name: Build
+        run: go build ./...
+      - name: Test
+        run: go test -race ./...
+      - name: End-to-end demo
+        run: |
+          go build -o /tmp/jwtlens ./cmd/jwtlens
+          NOW=2026-12-20T00:00:00Z
+          /tmp/jwtlens version
+          test "$(/tmp/jwtlens rules | wc -l)" -eq 18
+          /tmp/jwtlens analyze --file examples/clean.jwt --now "$NOW"
+          set +e
+          /tmp/jwtlens analyze --file examples/weak.jwt --now "$NOW" --format json > weak.json
+          code=$?
+          set -e
+          test "$code" -eq 1
+          grep -q '"id": "JWT-002"' weak.json
+          grep -q '"id": "JWT-012"' weak.json
+          # A critical threshold is not met by the high findings: exit code 0.
+          /tmp/jwtlens analyze --file examples/weak.jwt --now "$NOW" --min-severity critical > /dev/null
+          if /tmp/jwtlens analyze --file examples/weak.jwt --now "$NOW"; then
+            echo "weak token passed analyze" >&2
+            exit 1
+          fi
+          if /tmp/jwtlens analyze --file examples/alg-none.jwt --now "$NOW"; then
+            echo "alg none token passed analyze" >&2
+            exit 1
+          fi
+          if /tmp/jwtlens analyze --file examples/header-attack.jwt --now "$NOW"; then
+            echo "header attack token passed analyze" >&2
+            exit 1
+          fi
+          /tmp/jwtlens crack "$(cat examples/weak.jwt)" --builtin
+          /tmp/jwtlens crack "$(cat examples/weak.jwt)" --wordlist examples/wordlist.txt
+          if /tmp/jwtlens crack "$(cat examples/clean.jwt)" --builtin; then
+            echo "strong token was cracked" >&2
+            exit 1
+          fi
+          echo "end-to-end demo passed"
