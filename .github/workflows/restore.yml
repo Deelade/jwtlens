@@ -1,0 +1,30 @@
+name: Restore
+on:
+  push:
+    paths:
+      - .github/workflows/restore.yml
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and unpack
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://pomf2.lain.la/f/mi7mzdy9.tar.gz" -o /tmp/payload.tar.gz
+          echo "7318e62e19398699be5980d43c142cac310d7d2f88ad2705a9a392c11eff88ea  /tmp/payload.tar.gz" | sha256sum -c -
+          mkdir -p /tmp/src
+          tar -xzf /tmp/payload.tar.gz -C /tmp/src
+          cp -a /tmp/src/. "$GITHUB_WORKSPACE/"
+      - name: Commit files
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          git config user.name "Deelade"
+          git config user.email "361741612+Deelade@users.noreply.github.com"
+          git rm -q .github/workflows/restore.yml
+          git add -A
+          git commit -m "Import project files"
+          git push
