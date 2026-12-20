@@ -1,0 +1,11 @@
+# Sample wordlist for jwtlens demos: one candidate secret per line.
+123456
+password
+secret
+jwt-secret
+changeme
+letmein
+qwerty
+admin
+your-256-bit-secret
+supersecret
